@@ -24,7 +24,7 @@ const PINNED = {
   'src/turn-card.ts': ['replyHtml', 'timeHtml'],
   'src/transcript-host.ts': ['lastHandoff', 'turnMessages', 'markupShared'],
 };
-const RECORDED = 'cb09aa086a470609';
+const RECORDED = '0fc0db197ad78089';
 
 /** A top-level function's text in `file`, from its declaration to the next top-level statement. */
 function functionText(file, name) {
@@ -83,5 +83,6 @@ test('savedTurnHtml parts hold what the deliverables strip reads: the reader\'s 
   assert.ok(parts.includes('deliverablesFootMark(turn, sessionId)'), 'savedTurnHtml must pass the deliverables dismissal mark in `parts`');
   const mark = functionText('src/main.ts', 'deliverablesFootMark');
   assert.ok(mark.includes('deliverablesDismissed'), 'the mark must read the dismissal set');
+  assert.ok(mark.includes('deliverablesPreviewOpen'), 'the mark must read the open-preview set: it decides which rows draw open (deliverablesStrip)');
   assert.ok(mark.includes('footChangeSet(earlierChangeSets(turn))'), 'the mark must key on the change set the foot draws');
 });
