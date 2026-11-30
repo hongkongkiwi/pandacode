@@ -723,7 +723,7 @@ fn preparation(
                         "pending" | "queued" | "running" | "waiting"
                     ) && !worker.abandoned
                 };
-                pending_work |= team.workers.iter().any(|worker| is_active(worker));
+                pending_work |= team.workers.iter().any(&is_active);
                 evidence_items.push(evidence(
                     "team_state",
                     "Team work status",
@@ -787,7 +787,7 @@ fn preparation(
             for report in browser_reports {
                 pending_work |= matches!(report.status.as_str(), "starting" | "running");
                 let failed = report.checks.iter().any(|check| !check.passed);
-                if !selected_run.is_some_and(|selected| selected.id == report.id) {
+                if selected_run.is_none_or(|selected| selected.id != report.id) {
                     dropped.push(omitted_entry(
                         format!("browser_{}", report.id),
                         "Unselected browser test",
