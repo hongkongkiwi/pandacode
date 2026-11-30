@@ -112,6 +112,75 @@ pub(crate) fn peek(service: &str, account: &str) -> Option<String> {
     }
 }
 
+/// Checked access exclusively for Jev's undo journal. Unlike the legacy
+/// best-effort API, an unavailable/corrupt backend must abort a settings save.
+pub(crate) fn jev_openrouter_snapshot() -> crate::Result<Option<String>> {
+    #[cfg(test)]
+    {
+        Ok(get("app.pandacode.jev", "openrouter"))
+    }
+    #[cfg(all(not(test), target_os = "macos"))]
+    {
+        Ok(load::<Map>(&app_dir()?.join(FILE), LABEL)?
+            .get("app.pandacode.jev/openrouter")
+            .cloned())
+    }
+    #[cfg(all(not(test), any(target_os = "linux", target_os = "windows")))]
+    {
+        if file_mode() {
+            return Ok(load::<Map>(&app_dir()?.join(FILE), LABEL)?
+                .get("app.pandacode.jev/openrouter")
+                .cloned());
+        }
+        match keyring::Entry::new("app.pandacode.jev", "openrouter").and_then(|e| e.get_password())
+        {
+            Ok(value) => Ok(Some(value)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(_) => Err("Could not read the Jev credential backend.".into()),
+        }
+    }
+    #[cfg(all(
+        not(test),
+        not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
+    ))]
+    {
+        Err("Secure storage is not available on this platform.".into())
+    }
+}
+pub(crate) fn jev_openrouter_write(value: Option<&str>) -> crate::Result<()> {
+    if let Some(value) = value {
+        return set("app.pandacode.jev", "openrouter", value);
+    }
+    #[cfg(test)]
+    {
+        remove("app.pandacode.jev", "openrouter");
+        Ok(())
+    }
+    #[cfg(all(not(test), target_os = "macos"))]
+    {
+        file_set(app_dir()?, "app.pandacode.jev", "openrouter", None)
+    }
+    #[cfg(all(not(test), any(target_os = "linux", target_os = "windows")))]
+    {
+        if file_mode() {
+            return file_set(app_dir()?, "app.pandacode.jev", "openrouter", None);
+        }
+        match keyring::Entry::new("app.pandacode.jev", "openrouter")
+            .and_then(|e| e.delete_credential())
+        {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(_) => Err("Could not remove the Jev credential.".into()),
+        }
+    }
+    #[cfg(all(
+        not(test),
+        not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
+    ))]
+    {
+        Err("Secure storage is not available on this platform.".into())
+    }
+}
+
 pub(crate) fn remove(service: &str, account: &str) {
     #[cfg(test)]
     {
