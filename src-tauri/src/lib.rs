@@ -847,7 +847,7 @@ fn app_instructions(chat: bool, worker: bool) -> String {
         return [turn_changes::instruction(), TURN_ENDS].concat();
     }
     let run = if chat { "" } else { run_script::INSTRUCTIONS };
-    [session_titles::GUIDANCE, run, turn_changes::instruction(), TURN_ENDS, RICH_QUESTIONS, GENERATIVE_UI, VISUAL_PROGRESS].concat()
+    [session_titles::GUIDANCE, run, turn_changes::instruction(), TURN_ENDS, RICH_QUESTIONS, GENERATIVE_UI, VISUAL_PROGRESS, DELIVERABLES].concat()
 }
 
 /// The largest prompt, steer or task description PandaCode accepts: large enough for long
@@ -866,6 +866,9 @@ const GENERATIVE_UI: &str = "\n\nGenerative UI: when a visual beats prose, a rep
 /// Agents building a GUI post one annotated screenshot per iteration to the progress timeline.
 const VISUAL_PROGRESS: &str = "\n\nVisual progress: only when your work has a graphical interface you can actually capture (a web page, desktop or mobile app, simulator, VM screen or design artboard), after each meaningful visual iteration save a screenshot of only that app's own window or page (a headless browser screenshot, a simulator or VM screenshot tool, or `screencapture -l<windowid>` on macOS; never the whole screen or other windows) under .pandacode/progress-shots/, call pandacode_progress_snapshot with a short title, an optional note and a few annotations pointing at what changed, then delete the file, since the image is copied. Before a UI exists you may post an svg idea sketch instead. Post at most one per iteration, and skip this entirely for CLIs, libraries, backend or docs work, or when no such screenshot can be taken.";
 
+/// A document the user asked for is cited in the reply, not pasted into it.
+const DELIVERABLES: &str = "\n\nDeliverable documents: when you create or substantially update a document the user asked for as the output (a plan, spec, README, design, notes or report — usually .md or .mdx; the document is the deliverable, not code or scratch files), end your reply with a few sentences summarizing what it covers and the decisions worth reviewing, and cite it as a clickable Markdown link with the workspace-relative path, like [design.md](docs/design.md). Never paste the document's full text into the reply, never write only \"Created docs/design.md\", and never say \"see attached\" or \"see the file\" without the path. #anchor links are not clickable, so link the file itself. When the pandacode_open_file tool is available and the document is the deliverable the user explicitly asked for, open it rendered; do not open files you only edited along the way.";
+
 /// Harnesses without a system prompt hear the app instructions again every few turns.
 const INSTRUCTION_REMINDER_EVERY: i64 = 8;
 fn reminder_turn(turns: i64) -> bool {
@@ -882,22 +885,22 @@ mod instruction_tests {
         assert_eq!(reminded, [1, 9, 17]);
         assert!(!reminder_turn(0));
         let text = app_instructions(false, false);
-        for part in ["Sidebar titles:", "Run and preview workflow:", "File change tracking:", "Questions you ask through the request_user_input tool", "Your turn ends when you reply", "Generative UI:", "Visual progress:"] {
+        for part in ["Sidebar titles:", "Run and preview workflow:", "File change tracking:", "Questions you ask through the request_user_input tool", "Your turn ends when you reply", "Generative UI:", "Visual progress:", "Deliverable documents:"] {
             assert!(text.contains(part), "{part}");
         }
         assert!(text.contains("wait for every subagent you started"), "a harness whose turn end closes its subagents waits for them");
         let chat = app_instructions(true, false);
-        assert!(!chat.contains("Run and preview workflow:") && chat.contains("Sidebar titles:") && chat.contains("Visual progress:"));
+        assert!(!chat.contains("Run and preview workflow:") && chat.contains("Sidebar titles:") && chat.contains("Visual progress:") && chat.contains("Deliverable documents:"));
     }
 
     #[test]
     fn team_workers_get_only_change_tracking_and_turn_end() {
         let lead = app_instructions(false, false);
         let worker = app_instructions(false, true);
-        assert_eq!(lead, [session_titles::GUIDANCE, run_script::INSTRUCTIONS, turn_changes::instruction(), TURN_ENDS, RICH_QUESTIONS, GENERATIVE_UI, VISUAL_PROGRESS].concat());
+        assert_eq!(lead, [session_titles::GUIDANCE, run_script::INSTRUCTIONS, turn_changes::instruction(), TURN_ENDS, RICH_QUESTIONS, GENERATIVE_UI, VISUAL_PROGRESS, DELIVERABLES].concat());
         assert_eq!(worker, [turn_changes::instruction(), TURN_ENDS].concat());
         assert!(worker.contains("File change tracking:") && worker.contains("Your turn ends when you reply"));
-        for gone in ["Sidebar titles:", "Run and preview workflow:", "Generative UI:", "request_user_input"] {
+        for gone in ["Sidebar titles:", "Run and preview workflow:", "Generative UI:", "request_user_input", "Deliverable documents:", "pandacode_open_file"] {
             assert!(!worker.contains(gone), "{gone}");
         }
         eprintln!("app instructions: lead {} B, worker {} B", lead.len(), worker.len());
